@@ -73,7 +73,9 @@ pub(crate) mod xml;
 pub mod yubikey;
 
 pub use error::{AppError, AppResult};
-pub use format::{Credentials, KdbxFile, read_kdbx, write_kdbx};
+pub use format::{
+    Credentials, KdbxFile, read_kdbx, read_kdbx_bytes, write_kdbx, write_kdbx_bytes,
+};
 pub use model::{Database, Entry, Group};
 
 pub use secrecy;

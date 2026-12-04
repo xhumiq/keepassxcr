@@ -349,7 +349,7 @@ fn write_atomic(path: &Path, data: &[u8]) -> AppResult<()> {
     result
 }
 
-fn read_kdbx_bytes(data: &[u8], credentials: &Credentials) -> AppResult<KdbxFile> {
+pub fn read_kdbx_bytes(data: &[u8], credentials: &Credentials) -> AppResult<KdbxFile> {
     let mut cursor = Cursor::new(data);
 
     let sig1 = read_u32_le(&mut cursor)?;
@@ -424,7 +424,7 @@ fn read_kdbx_bytes(data: &[u8], credentials: &Credentials) -> AppResult<KdbxFile
     })
 }
 
-fn write_kdbx_bytes(file: &KdbxFile, credentials: &Credentials) -> AppResult<Vec<u8>> {
+pub fn write_kdbx_bytes(file: &KdbxFile, credentials: &Credentials) -> AppResult<Vec<u8>> {
     if credentials.is_empty() {
         return Err(AppError::InvalidInput(
             "credentials required to encrypt database".to_string(),
