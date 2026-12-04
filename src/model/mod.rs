@@ -268,11 +268,13 @@ impl Entry {
     }
 
     /// Remove a custom field. Returns the removed value, or `None` if
-    /// no field with that name existed. The field is also unmarked for
-    /// in-memory protection (a no-op for standard fields).
+    /// no field with that name existed. When a field is removed, it
+    /// is also unmarked for in-memory protection (a no-op for
+    /// standard fields — a `None` return never mutates the set).
     pub fn remove_custom_field(&mut self, key: &str) -> Option<Zeroizing<String>> {
+        let removed = self.custom_fields.remove(key)?;
         self.protected_fields.remove(key);
-        self.custom_fields.remove(key)
+        Some(removed)
     }
 
     /// Return custom fields.
@@ -1103,10 +1105,12 @@ mod tests {
         assert!(entry.protected_fields().contains("other"));
 
         // Removal of a field name that matches a STANDARD field name
-        // only touches custom fields and the protection set — the
-        // standard field itself is structurally separate.
+        // is a None no-op that does NOT mutate the protection set —
+        // remove_custom_field("Password") must not unmark the real
+        // password from inner-stream protection.
         assert!(entry.remove_custom_field("Password").is_none());
         assert!(entry.password().expose_secret().is_empty());
+        assert!(entry.protected_fields().contains("Password"));
     }
 
     #[test]
