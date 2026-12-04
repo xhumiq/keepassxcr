@@ -1161,6 +1161,42 @@ mod tests {
     }
 
     #[test]
+    fn removed_custom_field_does_not_roundtrip() {
+        let (mut file, credentials) = test_file();
+        {
+            let root = file.database.root_mut();
+            let mut entry = crate::model::Entry::new("E".to_string());
+            entry.set_custom_field("gone".to_string(), "value".to_string(), true);
+            entry.set_custom_field("kept".to_string(), "stay".to_string(), false);
+            root.entries_mut().push(entry);
+        }
+
+        // Save with the field present, reload, confirm both fields.
+        let bytes = write_kdbx_bytes(&file, &credentials).expect("write");
+        let reloaded = read_kdbx_bytes(&bytes, &credentials).expect("read");
+        let entry = &reloaded.database.root().entries()[0];
+        assert!(entry.custom_fields().contains_key("gone"));
+
+        // Remove, save, reload: the field is GONE from the file, the
+        // sibling survives with its protection state intact.
+        {
+            let root = file.database.root_mut();
+            let entry = &mut root.entries_mut()[0];
+            assert!(entry.remove_custom_field("gone").is_some());
+        }
+        let bytes = write_kdbx_bytes(&file, &credentials).expect("write");
+        let reloaded = read_kdbx_bytes(&bytes, &credentials).expect("read");
+        let entry = &reloaded.database.root().entries()[0];
+        assert!(!entry.custom_fields().contains_key("gone"));
+        assert_eq!(
+            entry.custom_fields().get("kept").map(|v| v.as_str()),
+            Some("stay")
+        );
+        assert!(!entry.protected_fields().contains("kept"));
+        assert!(entry.protected_fields().contains("Password"));
+    }
+
+    #[test]
     fn every_save_uses_a_fresh_kdf_salt() {
         let (file, credentials) = test_file();
         let first = write_kdbx_bytes(&file, &credentials).expect("write");

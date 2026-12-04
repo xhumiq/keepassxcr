@@ -267,6 +267,14 @@ impl Entry {
         self.custom_fields.insert(key, Zeroizing::new(value));
     }
 
+    /// Remove a custom field. Returns the removed value, or `None` if
+    /// no field with that name existed. The field is also unmarked for
+    /// in-memory protection (a no-op for standard fields).
+    pub fn remove_custom_field(&mut self, key: &str) -> Option<Zeroizing<String>> {
+        self.protected_fields.remove(key);
+        self.custom_fields.remove(key)
+    }
+
     /// Return custom fields.
     pub fn custom_fields(&self) -> &BTreeMap<String, Zeroizing<String>> {
         &self.custom_fields
@@ -1073,6 +1081,32 @@ mod tests {
             Some("value")
         );
         assert!(entry.protected_fields().contains("key"));
+    }
+
+    #[test]
+    fn entry_custom_field_removal() {
+        let mut entry = Entry::new("Title".to_string());
+        entry.set_custom_field("key".to_string(), "value".to_string(), true);
+
+        let removed = entry.remove_custom_field("key");
+        assert_eq!(removed.map(|v| v.as_str().to_string()), Some("value".to_string()));
+        assert!(!entry.custom_fields().contains_key("key"));
+        assert!(!entry.protected_fields().contains("key"));
+
+        // Removing a second time is a None no-op.
+        assert!(entry.remove_custom_field("key").is_none());
+
+        // Removing a non-existent field is a None no-op and does not
+        // disturb the protection set of other fields.
+        entry.set_custom_field("other".to_string(), "v".to_string(), true);
+        assert!(entry.remove_custom_field("missing").is_none());
+        assert!(entry.protected_fields().contains("other"));
+
+        // Removal of a field name that matches a STANDARD field name
+        // only touches custom fields and the protection set — the
+        // standard field itself is structurally separate.
+        assert!(entry.remove_custom_field("Password").is_none());
+        assert!(entry.password().expose_secret().is_empty());
     }
 
     #[test]
